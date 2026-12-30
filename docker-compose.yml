@@ -1,0 +1,11 @@
+services:
+  web:
+    build: .
+    image: attendance-app:2.0
+    ports:
+      - "5000:5000"
+    volumes:
+      - attendance-data:/app/data
+    restart: unless-stopped
+volumes:
+  attendance-data:

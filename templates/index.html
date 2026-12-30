@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance register</title>
+<style>
+ body{font:16px system-ui,sans-serif;max-width:48rem;margin:2rem auto;padding:0 1rem;color:#17233b}
+ h1{border-bottom:3px double #1f4e8c;padding-bottom:.5rem}
+ input,button{font:inherit;padding:.4rem .6rem}
+ button{background:#1f4e8c;color:#fff;border:0;border-radius:3px;cursor:pointer}
+ .wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;margin:1rem 0}
+ td,th{text-align:left;padding:.5rem .3rem;border-bottom:1px solid #c5d3e8}
+ .t{display:inline-block;cursor:pointer} .t input{position:absolute;opacity:0}
+ .t span{display:block;padding:.35rem .7rem;border:1px solid #889;border-radius:3px}
+ .p input:checked+span{background:#18794e;color:#fff}
+ .a input:checked+span{background:#b42318;color:#fff}
+ .t input:focus-visible+span{outline:3px solid #f5b301}
+ .low{color:#b42318;font-weight:bold} .error{color:#b42318}
+ .bar{display:flex;gap:.5rem;align-items:center;margin:.3rem 0}
+ .bar i{display:block;height:1rem;background:#1f4e8c}
+</style>
+<h1>Attendance register</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form><input type="date" name="day" value="{{ day }}" onchange="this.form.submit()"></form>
+<form method="post" action="/add"><p>
+  <input type="hidden" name="day" value="{{ day }}">
+  <input name="roll" placeholder="Roll number" required>
+  <input name="name" placeholder="Name" required> <button>Add person</button></p></form>
+
+{% if rows %}
+<form id="mark" method="post" action="/mark"><input type="hidden" name="day" value="{{ day }}"></form>
+<p><button type="button" id="all">Mark all present</button> <b id="count" aria-live="polite"></b></p>
+<div class="wrap"><table>
+ <tr><th>Roll</th><th>Name</th><th>Status</th><th>Attendance</th><th></th></tr>
+ {% for id, roll, name, status, present, total in rows %}
+ {% set pct = (100 * present / total) if total else None %}
+ <tr><td>{{ roll }}</td><td>{{ name }}</td>
+  <td>{% for value, cls in [('Present','p'), ('Absent','a')] %}
+    <label class="t {{ cls }}"><input form="mark" type="radio" name="s_{{ id }}" value="{{ value }}" {% if status==value %}checked{% endif %}><span>{{ value }}</span></label>
+  {% endfor %}</td>
+  <td class="{{ 'low' if pct is not none and pct < 75 }}">{{ '%.0f%%'|format(pct) if pct is not none else 'No records' }}{% if pct is not none and pct < 75 %} (low){% endif %}</td>
+  <td><details><summary>Edit</summary>
+    <form method="post" action="/edit/{{ id }}">
+      <input type="hidden" name="day" value="{{ day }}">
+      <input name="roll" value="{{ roll }}" aria-label="Roll number">
+      <input name="name" value="{{ name }}" aria-label="Name" required> <button>Save changes</button>
+    </form>
+    <form method="post" action="/delete/{{ id }}" onsubmit="return confirm('Delete this person and their records?')">
+      <input type="hidden" name="day" value="{{ day }}"><button>Delete</button>
+    </form></details></td></tr>
+ {% endfor %}
+</table></div>
+<button form="mark">Save attendance</button>
+{% else %}<p>No people yet. Add one to start the register.</p>{% endif %}
+
+<h2>Last 7 recorded days</h2>
+{% for d, present, total in chart %}
+<div class="bar"><span>{{ d }}</span><div style="width:50%"><i style="width:{{ 100 * present / total }}%"></i></div><span>{{ present }}/{{ total }}</span></div>
+{% else %}<p>Save attendance to see the chart.</p>{% endfor %}
+
+<script>
+function count(){
+  const el = document.getElementById('count'); if (!el) return;
+  const n = v => document.querySelectorAll('input[value="'+v+'"]:checked').length;
+  el.textContent = 'Present: ' + n('Present') + ', Absent: ' + n('Absent');
+}
+document.addEventListener('change', count);
+document.getElementById('all')?.addEventListener('click', () => {
+  document.querySelectorAll('input[value="Present"]').forEach(i => i.checked = true); count();
+});
+count();
+</script>
